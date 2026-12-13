@@ -227,8 +227,8 @@ def test_submission_page_filters_by_assignment(
     enrollment_service.enroll(student, course.id or 0)
     identifier = assignment_id(course)
     submission_service.submit(student, identifier, "Первый")
-    assert submission_service.page(limit=5, offset=0, assignment_id=identifier).total == 1
-    assert submission_service.page(limit=5, offset=0, assignment_id=999).total == 0
+    assert submission_service.page(student, limit=5, offset=0, assignment_id=identifier).total == 1
+    assert submission_service.page(student, limit=5, offset=0, assignment_id=999).total == 0
 
 
 def test_missing_submission_raises(submission_service: SubmissionService) -> None:

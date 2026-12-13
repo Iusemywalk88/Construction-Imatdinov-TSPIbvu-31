@@ -109,7 +109,12 @@ class SubmissionRepository(Protocol):
     def for_course(self, course_id: int) -> list[Submission]: ...
 
     def page(
-        self, *, limit: int, offset: int, assignment_id: int | None = None
+        self,
+        *,
+        limit: int,
+        offset: int,
+        assignment_id: int | None = None,
+        student_id: int | None = None,
     ) -> Page[Submission]: ...
 
     def page_by_course(

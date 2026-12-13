@@ -111,9 +111,17 @@ class SubmissionService:
         return submission
 
     def page(
-        self, *, limit: int, offset: int, assignment_id: int | None = None
+        self,
+        actor: User,
+        *,
+        limit: int,
+        offset: int,
+        assignment_id: int | None = None,
     ) -> Page[Submission]:
-        return self._submissions.page(limit=limit, offset=offset, assignment_id=assignment_id)
+        student_id = actor.id if actor.is_student() else None
+        return self._submissions.page(
+            limit=limit, offset=offset, assignment_id=assignment_id, student_id=student_id
+        )
 
     def page_for_course(
         self, actor: User, course_id: int, *, limit: int, after_id: int | None

@@ -194,11 +194,18 @@ class InMemorySubmissionRepository:
         ]
 
     def page(
-        self, *, limit: int, offset: int, assignment_id: int | None = None
+        self,
+        *,
+        limit: int,
+        offset: int,
+        assignment_id: int | None = None,
+        student_id: int | None = None,
     ) -> Page[Submission]:
         ordered = [self._submissions[key] for key in sorted(self._submissions)]
         if assignment_id is not None:
             ordered = [item for item in ordered if item.assignment_id == assignment_id]
+        if student_id is not None:
+            ordered = [item for item in ordered if item.student_id == student_id]
         return Page(
             items=ordered[offset : offset + limit], total=len(ordered), limit=limit, offset=offset
         )
