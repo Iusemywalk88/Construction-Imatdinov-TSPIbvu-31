@@ -1,9 +1,3 @@
-"""Выгружает OpenAPI-схему приложения в docs/api/openapi.json.
-
-Запуск: uv run python scripts/export_openapi.py
-Запускайте после каждого изменения API: грейдер сверяет файл с тем, что отдаёт приложение.
-"""
-
 import json
 import sys
 from pathlib import Path
@@ -18,7 +12,7 @@ def main() -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     schema = app.openapi()
     text = json.dumps(schema, ensure_ascii=False, indent=2) + "\n"
-    target.write_bytes(text.encode("utf-8"))  # байты: одинаковые переводы строк на любой ОС
+    target.write_bytes(text.encode("utf-8"))
     print(f"OpenAPI {schema.get('openapi')} -> {target}")
 
 

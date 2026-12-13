@@ -1,9 +1,3 @@
-"""Базовый класс моделей.
-
-Соглашение об именах ограничений нужно Alembic: без него на SQLite не получится
-удалить внешний ключ или уникальный индекс в downgrade.
-"""
-
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 

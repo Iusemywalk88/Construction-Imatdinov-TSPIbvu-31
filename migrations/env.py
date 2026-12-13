@@ -1,12 +1,9 @@
-"""Окружение Alembic: откуда брать адрес базы и метаданные моделей."""
-
 import os
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-import app.db.models  # noqa: F401  — импорт регистрирует таблицы в Base.metadata
 from app.db.base import Base
 
 config = context.config
@@ -15,7 +12,6 @@ if config.config_file_name is not None:
 
 database_url = os.environ.get("DATABASE_URL")
 if database_url:
-    # ConfigParser воспринимает % как подстановку, поэтому удваиваем.
     config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
@@ -43,7 +39,6 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            # batch-режим нужен SQLite: ALTER TABLE там почти ничего не умеет.
             render_as_batch=True,
             compare_type=True,
         )

@@ -1,5 +1,3 @@
-"""Движок и фабрика сессий."""
-
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session, sessionmaker
@@ -7,7 +5,6 @@ from sqlalchemy.pool import ConnectionPoolEntry
 
 
 def _enable_sqlite_foreign_keys(connection: DBAPIConnection, _: ConnectionPoolEntry) -> None:
-    # SQLite по умолчанию не проверяет внешние ключи.
     cursor = connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()

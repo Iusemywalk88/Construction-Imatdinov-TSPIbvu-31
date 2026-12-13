@@ -1,7 +1,3 @@
-"""Проверка живости сервиса и доступности базы."""
-
-from typing import Literal
-
 from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -12,8 +8,8 @@ router = APIRouter(tags=["health"])
 
 
 class Health(BaseModel):
-    status: Literal["ok"]
-    database: Literal["ok"]
+    status: str
+    database: str
 
 
 @router.get("/health")
