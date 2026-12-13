@@ -166,11 +166,70 @@ Quality gate — [.github/workflows/ci.yml](.github/workflows/ci.yml): `ruff che
 
 ## ЛР4. API и база данных
 
-<!-- Что написать: модель данных и нормализация (ссылка на docs/api.md); какие миграции
-есть и как вы проверяли downgrade; как устроены ошибки (RFC 9457) и пагинация; что нашёл
-Schemathesis и как вы это исправили; как хранятся пароли, если они есть. -->
+Модель данных — семь таблиц: `users`, `courses`, `lessons`, `assignments`, `enrollments`,
+`submissions`, `reviews`. ER-диаграмма, разбор нормализации, индексы и ограничения — в
+[docs/api.md](docs/api.md); полная схема API — в
+[docs/api/openapi.json](docs/api/openapi.json). Схема в 3НФ, единственная сознательная
+денормализация — `submissions.course_id`: он дублирует путь `assignments → lessons →
+courses`, зато курсорная пагинация решений идёт по одному индексу `(course_id, id)`
+вместо соединения трёх таблиц. `submissions.max_score` и `penalty_percent` тоже
+фиксируются на момент отправки: оценка не должна переписываться, если преподаватель
+позже поменяет максимум задания.
 
-TODO
+Миграций три: `0001_create_users`, `0002_create_courses_and_assignments`,
+`0003_create_enrollments_and_reviews`. Откат проверял кругом `upgrade head → downgrade
+base → upgrade head` на отдельной SQLite-базе: после `downgrade base` в
+`sqlite_master` не остаётся ни одной таблицы, кроме `alembic_version`, а повторный
+`upgrade head` создаёт семь таблиц и двенадцать внешних ключей — это же число показывает
+грейдер (`таблиц 7, внешних ключей 12`). `uv run alembic check` отвечает `No new upgrade
+operations detected`. В `downgrade` нет типов, которых нет в PostgreSQL, поэтому тот же
+круг проходит в CI на PostgreSQL 18.
+
+Ошибки отдаёт единственное место — [src/app/api/problems.py](src/app/api/problems.py).
+`DomainError` → 422, `NotFoundError` → 404, `ConflictError` → 409, `ForbiddenError` → 403,
+`AuthenticationError` → 401, ошибки разбора схемы → 422, `StarletteHTTPException` → 404/405.
+Тело всегда `application/problem+json` с полями `type`, `title`, `status`, `detail`,
+`instance`. Подкласс `ProblemAwareFastAPI` переписывает описания 4xx/5xx в схеме, поэтому
+контракт не расходится с поведением. Пагинация: `limit`+`offset` в списках курсов,
+записей, решений и пользователей, курсор для решений курса — почему так, разобрано в
+`docs/api.md` с планом `EXPLAIN QUERY PLAN`.
+
+Schemathesis нашёл три вещи. Первая — **ST204**: на `TRACE /auth/token` обработчик
+`StarletteHTTPException` собирал новый ответ и терял заголовок `Allow`, который требует
+RFC 9110; исправил, передавая заголовки исключения в `problem_response`, и закрепил
+тестом `test_unknown_method_keeps_allow_header`. Вторая — **ST103**: `POST /auth/token`
+отвечает 401 на неверный пароль, а в схеме этого кода не было; вместо точечной правки
+сделал общее правило в `document_problems` — каждой операции добавляются 401, 403, 404,
+409 и 422 плюс 400 там, где есть тело. Третья — **ST108**: SQLite возвращал время без
+часового пояса и ответ ломал формат `date-time`; исправлено `as_utc` при чтении из
+репозитория. Пять прогонов `uv run pytest -m contract` подряд зелёные, по 22 операции.
+
+Пароли — только Argon2id (`argon2-cffi`, `m=65536, t=3, p=4`), хеш не возвращается ни в
+одном ответе. Вход выдаёт JWT HS256 на 900 секунд, зависимость `current_user` проверяет
+подпись и срок; роль проверяется в домене (`Course.require_teacher`), а студенту закрыт
+доступ к чужим решениям и записям.
+
+Провожу операцию `POST /submissions` через код. Маршрут —
+[src/app/api/routes/submissions.py:28](src/app/api/routes/submissions.py#L28): принимает
+`SubmissionCreate`, вызывает `service.submit(actor, assignment_id, content)`. Актора даёт
+зависимость `get_current_user` в
+[src/app/api/deps.py:99](src/app/api/deps.py#L99): читает `Authorization: Bearer`, проверяет
+токен через `AccessTokens.subject` и достаёт пользователя из `UserRepository`. Сессию
+открывает `get_session` ([src/app/api/deps.py:61](src/app/api/deps.py#L61)) — одна на
+запрос, с коммитом при отсутствии исключения. Сервис собирает
+`get_submission_service` ([src/app/api/deps.py:136](src/app/api/deps.py#L136)), передавая
+репозитории поверх этой сессии и `Clock`. Дальше
+[src/app/services/submissions.py:49](src/app/services/submissions.py#L49):
+`require_assignment` идёт в `CourseRepository.find_assignment`, проверка записи на курс —
+`EnrollmentRepository.find` (строка 58), расчёт попытки и штрафа —
+`Assignment.plan_attempt` (строка 61), сохранение —
+`SubmissionRepository.add` (строка 76). Реализация —
+[src/app/db/repository.py:319](src/app/db/repository.py#L319): создаёт `SubmissionRow`,
+делает `session.add` и `flush`, а `IntegrityError` превращает в `ConflictError`. Таблица —
+[src/app/db/models.py:80](src/app/db/models.py#L80) с индексом
+`ix_submissions_course_id_id` из [src/app/db/models.py:90](src/app/db/models.py#L90).
+SQL, который уходит в базу, — `INSERT INTO submissions (...) VALUES (...)`, а `flush`
+нужен, чтобы получить `id` для ответа и успеть поймать нарушение уникальности попытки.
 
 ## Использование ИИ-инструментов
 
