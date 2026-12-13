@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from app.domain.errors import DomainError, NotFoundError
 from app.domain.ports import CourseRepository, SubmissionRepository, UserRepository
@@ -17,54 +18,66 @@ class ReportLine:
     penalty_percent: int
 
 
-def _text_report(lines: Sequence[ReportLine], overall: float) -> str:
-    if not lines:
-        return "Онлайн-курсы: отчёт по курсу\nПока нет ни одного решения\n"
-    header = "Онлайн-курсы: отчёт по курсу"
-    rule = "-" * 60
-    body = []
-    best = lines[0]
-    for line in lines:
-        if line.max_score and line.score * 100 / line.max_score >= 60:
-            verdict = "зачтено"
-        else:
-            verdict = "не зачтено"
-        mark = "просрочено" if line.penalty_percent >= 30 else "в срок"
-        body.append(
-            f"{line.student:<24} попыток {line.attempts}, "
-            f"балл {line.score}/{line.max_score}, {line.status}, {verdict}, {mark}"
-        )
-        if (
-            line.max_score
-            and best.max_score
-            and line.score / line.max_score > best.score / best.max_score
-        ):
-            best = line
-    summary = [
-        f"Всего решений: {len(lines)}",
-        f"Лучший результат: {best.student} ({best.score}/{best.max_score})",
-        f"Итог курса: {round(overall, 1)} %",
-    ]
-    return "\n".join([header, rule, *body, rule, *summary]) + "\n"
+class ReportRenderer(Protocol):
+    def render(self, lines: Sequence[ReportLine], overall: float) -> str: ...
 
 
-def _csv_report(lines: Sequence[ReportLine], overall: float) -> str:
-    rows = ["student,attempts,score,max,status,penalty"]
-    for line in lines:
-        rows.append(
-            f"{line.student},{line.attempts},{line.score},"
-            f"{line.max_score},{line.status},{line.penalty_percent}"
-        )
-    rows.append(f"overall,{round(overall, 1)}")
-    return "\n".join(rows) + "\n"
+class TextReportRenderer:
+    def render(self, lines: Sequence[ReportLine], overall: float) -> str:
+        if not lines:
+            return "Онлайн-курсы: отчёт по курсу\nПока нет ни одного решения\n"
+        header = "Онлайн-курсы: отчёт по курсу"
+        rule = "-" * 60
+        body = []
+        best = lines[0]
+        for line in lines:
+            if line.max_score and line.score * 100 / line.max_score >= 60:
+                verdict = "зачтено"
+            else:
+                verdict = "не зачтено"
+            mark = "просрочено" if line.penalty_percent >= 30 else "в срок"
+            body.append(
+                f"{line.student:<24} попыток {line.attempts}, "
+                f"балл {line.score}/{line.max_score}, {line.status}, {verdict}, {mark}"
+            )
+            if (
+                line.max_score
+                and best.max_score
+                and line.score / line.max_score > best.score / best.max_score
+            ):
+                best = line
+        summary = [
+            f"Всего решений: {len(lines)}",
+            f"Лучший результат: {best.student} ({best.score}/{best.max_score})",
+            f"Итог курса: {round(overall, 1)} %",
+        ]
+        return "\n".join([header, rule, *body, rule, *summary]) + "\n"
+
+
+class CsvReportRenderer:
+    def render(self, lines: Sequence[ReportLine], overall: float) -> str:
+        rows = ["student,attempts,score,max,status,penalty"]
+        for line in lines:
+            rows.append(
+                f"{line.student},{line.attempts},{line.score},"
+                f"{line.max_score},{line.status},{line.penalty_percent}"
+            )
+        rows.append(f"overall,{round(overall, 1)}")
+        return "\n".join(rows) + "\n"
+
+
+RENDERERS: dict[str, ReportRenderer] = {"text": TextReportRenderer(), "csv": CsvReportRenderer()}
+
+
+def report_renderer(fmt: str) -> ReportRenderer:
+    renderer = RENDERERS.get(fmt)
+    if renderer is None:
+        raise DomainError(f"Неизвестный формат отчёта: {fmt}")
+    return renderer
 
 
 def course_report(lines: Sequence[ReportLine], overall: float, fmt: str) -> str:
-    if fmt == "text":
-        return _text_report(lines, overall)
-    elif fmt == "csv":
-        return _csv_report(lines, overall)
-    raise DomainError(f"Неизвестный формат отчёта: {fmt}")
+    return report_renderer(fmt).render(lines, overall)
 
 
 class ReportService:
