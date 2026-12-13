@@ -4,8 +4,14 @@ from typing import Protocol
 
 from app.domain.errors import DomainError, NotFoundError
 from app.domain.ports import CourseRepository, SubmissionRepository, UserRepository
-from app.domain.score_policy import CourseScorePolicy
+from app.domain.score_policy import PERCENT_SCALE, CourseScorePolicy
 from app.domain.users import User
+
+PASSING_PERCENT = 60
+LATE_MARK_PERCENT = 30
+STUDENT_COLUMN_WIDTH = 24
+RULE_LENGTH = 60
+OVERALL_PRECISION = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,17 +33,17 @@ class TextReportRenderer:
         if not lines:
             return "Онлайн-курсы: отчёт по курсу\nПока нет ни одного решения\n"
         header = "Онлайн-курсы: отчёт по курсу"
-        rule = "-" * 60
+        rule = "-" * RULE_LENGTH
         body = []
         best = lines[0]
         for line in lines:
-            if line.max_score and line.score * 100 / line.max_score >= 60:
+            if line.max_score and line.score * PERCENT_SCALE / line.max_score >= PASSING_PERCENT:
                 verdict = "зачтено"
             else:
                 verdict = "не зачтено"
-            mark = "просрочено" if line.penalty_percent >= 30 else "в срок"
+            mark = "просрочено" if line.penalty_percent >= LATE_MARK_PERCENT else "в срок"
             body.append(
-                f"{line.student:<24} попыток {line.attempts}, "
+                f"{line.student:<{STUDENT_COLUMN_WIDTH}} попыток {line.attempts}, "
                 f"балл {line.score}/{line.max_score}, {line.status}, {verdict}, {mark}"
             )
             if (
@@ -49,7 +55,7 @@ class TextReportRenderer:
         summary = [
             f"Всего решений: {len(lines)}",
             f"Лучший результат: {best.student} ({best.score}/{best.max_score})",
-            f"Итог курса: {round(overall, 1)} %",
+            f"Итог курса: {round(overall, OVERALL_PRECISION)} %",
         ]
         return "\n".join([header, rule, *body, rule, *summary]) + "\n"
 
@@ -62,7 +68,7 @@ class CsvReportRenderer:
                 f"{line.student},{line.attempts},{line.score},"
                 f"{line.max_score},{line.status},{line.penalty_percent}"
             )
-        rows.append(f"overall,{round(overall, 1)}")
+        rows.append(f"overall,{round(overall, OVERALL_PRECISION)}")
         return "\n".join(rows) + "\n"
 
 
