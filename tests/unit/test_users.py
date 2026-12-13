@@ -2,12 +2,13 @@ import pytest
 
 from app.domain.errors import AuthenticationError, ConflictError, DomainError, NotFoundError
 from app.domain.users import Role, User, ensure_password_strength
+from app.domain.values import Email
 from app.services.users import UserService
 
 
 def test_registration_stores_user_with_id(user_service: UserService) -> None:
     user = user_service.register("  Иван Иванов ", " Student@Example.COM ", "strong-pass")
-    assert (user.id, user.full_name, user.email) == (1, "Иван Иванов", "student@example.com")
+    assert (user.id, user.full_name, str(user.email)) == (1, "Иван Иванов", "student@example.com")
     assert user.role is Role.STUDENT
 
 
@@ -54,22 +55,32 @@ def test_page_returns_requested_slice(user_service: UserService) -> None:
         user_service.register(f"Студент {index}", f"s{index}@example.com", "strong-pass")
     page = user_service.page(limit=2, offset=1)
     assert (page.total, page.limit, page.offset) == (3, 2, 1)
-    assert [item.email for item in page.items] == ["s1@example.com", "s2@example.com"]
+    assert [str(item.email) for item in page.items] == ["s1@example.com", "s2@example.com"]
     assert page.has_more is False
 
 
 def test_user_rejects_blank_name() -> None:
     with pytest.raises(DomainError, match="не может быть пустым"):
-        User(full_name="  ", email="a@b.ru", role=Role.STUDENT, password_hash="hash")
+        User(full_name="  ", email=Email("a@b.ru"), role=Role.STUDENT, password_hash="hash")
 
 
-def test_user_rejects_email_without_domain() -> None:
-    with pytest.raises(DomainError, match="Email"):
-        User(full_name="Иван", email="@example.com", role=Role.STUDENT, password_hash="hash")
+@pytest.mark.parametrize("raw", ["ivan", "ivan@", "@example.com", "ivan@example", "  "])
+def test_email_value_object_rejects_broken_addresses(raw: str) -> None:
+    with pytest.raises(DomainError):
+        Email(raw)
+
+
+def test_email_value_object_normalizes_case_and_spaces() -> None:
+    assert Email("  Ivan@Example.COM ").value == "ivan@example.com"
 
 
 def test_role_predicates() -> None:
-    admin = User(full_name="Админ", email="admin@example.com", role=Role.ADMIN, password_hash="h")
+    admin = User(
+        full_name="Админ",
+        email=Email("admin@example.com"),
+        role=Role.ADMIN,
+        password_hash="h",
+    )
     assert admin.is_admin()
     assert not admin.is_teacher()
     assert not admin.is_student()

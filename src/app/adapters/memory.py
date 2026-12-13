@@ -14,7 +14,7 @@ class InMemoryUserRepository:
         self._next_id = 1
 
     def add(self, user: User) -> User:
-        if self.find_by_email(user.email) is not None:
+        if self.find_by_email(user.email.value) is not None:
             raise ConflictError(f"Пользователь с email {user.email} уже зарегистрирован")
         stored = replace(user, id=self._next_id)
         self._users[self._next_id] = stored
@@ -26,7 +26,7 @@ class InMemoryUserRepository:
 
     def find_by_email(self, email: str) -> User | None:
         normalized = email.strip().lower()
-        return next((user for user in self._users.values() if user.email == normalized), None)
+        return next((user for user in self._users.values() if user.email.value == normalized), None)
 
     def page(self, *, limit: int, offset: int) -> Page[User]:
         ordered = [self._users[key] for key in sorted(self._users)]

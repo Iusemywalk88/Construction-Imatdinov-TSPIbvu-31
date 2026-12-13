@@ -15,6 +15,7 @@ from app.domain.enrollments import Enrollment
 from app.domain.errors import ConflictError
 from app.domain.submissions import Review, Submission
 from app.domain.users import Role, User
+from app.domain.values import Email
 
 MOMENT = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
 DEADLINE = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
@@ -40,7 +41,7 @@ def new_course() -> Course:
 def user(identifier: str = "student@example.com") -> User:
     return User(
         full_name="Иван Иванов",
-        email=identifier,
+        email=Email(identifier),
         role=Role.STUDENT,
         password_hash="hash",
     )

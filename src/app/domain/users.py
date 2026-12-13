@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.domain.errors import DomainError
+from app.domain.values import Email
 
 FULL_NAME_MAX_LENGTH = 120
 PASSWORD_MIN_LENGTH = 8
@@ -16,7 +17,7 @@ class Role(StrEnum):
 @dataclass(slots=True)
 class User:
     full_name: str
-    email: str
+    email: Email
     role: Role
     password_hash: str
     id: int | None = None
@@ -28,9 +29,6 @@ class User:
         if len(name) > FULL_NAME_MAX_LENGTH:
             raise DomainError(f"Имя длиннее {FULL_NAME_MAX_LENGTH} символов")
         self.full_name = name
-        self.email = self.email.strip().lower()
-        if "@" not in self.email or self.email.startswith("@"):
-            raise DomainError("Email должен содержать имя и домен")
         if not self.password_hash:
             raise DomainError("Пользователь без пароля не создаётся")
 

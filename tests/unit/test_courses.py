@@ -6,6 +6,7 @@ from app.domain.courses import Assignment, Course, CourseStatus, Lesson
 from app.domain.errors import ConflictError, DomainError, ForbiddenError
 from app.domain.penalties import NoPenalty, RejectLateSubmission
 from app.domain.users import Role, User
+from app.domain.values import Email
 
 MOMENT = datetime(2026, 9, 1, 9, 0, tzinfo=UTC)
 DEADLINE = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
@@ -25,7 +26,7 @@ def course(*, status: CourseStatus = CourseStatus.DRAFT, capacity: int = 2) -> C
 def student(identifier: int = 1) -> User:
     return User(
         full_name="Иван Иванов",
-        email="student@example.com",
+        email=Email("student@example.com"),
         role=Role.STUDENT,
         password_hash="hash",
         id=identifier,
@@ -35,7 +36,7 @@ def student(identifier: int = 1) -> User:
 def teacher(identifier: int = 7) -> User:
     return User(
         full_name="Мария Петрова",
-        email="teacher@example.com",
+        email=Email("teacher@example.com"),
         role=Role.TEACHER,
         password_hash="hash",
         id=identifier,
@@ -111,7 +112,7 @@ def test_alien_teacher_cannot_manage_course() -> None:
 def test_administrator_manages_any_course() -> None:
     admin = User(
         full_name="Админ",
-        email="admin@example.com",
+        email=Email("admin@example.com"),
         role=Role.ADMIN,
         password_hash="hash",
         id=11,

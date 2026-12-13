@@ -10,6 +10,7 @@ from app.domain.events import (
 )
 from app.domain.submissions import Submission
 from app.domain.users import Role, User
+from app.domain.values import Email
 
 MOMENT = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
 
@@ -17,7 +18,7 @@ MOMENT = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
 def user() -> User:
     return User(
         full_name="Иван Иванов",
-        email="student@example.com",
+        email=Email("student@example.com"),
         role=Role.STUDENT,
         password_hash="hash",
         id=5,

@@ -8,6 +8,7 @@ from app.domain.penalties import DailyPercentPenalty, NoPenalty
 from app.domain.score_policy import ScoreRow
 from app.domain.submissions import Submission, SubmissionStatus
 from app.domain.users import Role, User
+from app.domain.values import Email
 
 MOMENT = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
 SECONDS_LIMIT = 10_000_000
@@ -51,7 +52,7 @@ def test_grade_is_accepted_only_inside_range(score: int, maximum: int) -> None:
     )
     reviewer = User(
         full_name="Мария Петрова",
-        email="teacher@example.com",
+        email=Email("teacher@example.com"),
         role=Role.TEACHER,
         password_hash="hash",
         id=7,

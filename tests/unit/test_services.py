@@ -8,6 +8,7 @@ from app.domain.course_builder import CourseDraft, LessonDraft
 from app.domain.courses import Course
 from app.domain.errors import ConflictError, DomainError, ForbiddenError, NotFoundError
 from app.domain.users import Role, User
+from app.domain.values import Email
 from app.services.courses import CourseService
 from app.services.enrollments import EnrollmentService
 from app.services.reports import ReportService
@@ -52,7 +53,7 @@ def test_full_course_conflicts(
     enrollment_service.enroll(second_student, course.id or 0)
     third = User(
         full_name="Третий",
-        email="third@example.com",
+        email=Email("third@example.com"),
         role=Role.STUDENT,
         password_hash="hash",
         id=99,
@@ -175,7 +176,7 @@ def test_alien_teacher_cannot_grade(
     submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
     alien = User(
         full_name="Чужой",
-        email="alien@example.com",
+        email=Email("alien@example.com"),
         role=Role.TEACHER,
         password_hash="hash",
         id=77,
