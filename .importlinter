@@ -1,0 +1,29 @@
+[importlinter]
+root_package = app
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Слои зависят только внутрь
+type = layers
+layers =
+    app.api
+    app.db
+    app.services
+    app.adapters
+    app.domain
+
+[importlinter:contract:domain-isolation]
+name = Домен не знает о фреймворках и внешних слоях
+type = forbidden
+source_modules =
+    app.domain
+forbidden_modules =
+    app.api
+    app.db
+    app.adapters
+    app.services
+    fastapi
+    starlette
+    sqlalchemy
+    pydantic
+    alembic
