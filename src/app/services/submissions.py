@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from app.domain.courses import Assignment, Course
 from app.domain.errors import ConflictError, DomainError, NotFoundError
 from app.domain.penalties import LatePenaltyPolicy
@@ -16,6 +18,13 @@ from app.domain.users import User
 
 GRADE_DECISION = "grade"
 RETURN_DECISION = "return"
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewDecision:
+    decision: str
+    score: int = 0
+    comment: str = ""
 
 
 class SubmissionService:
@@ -75,20 +84,18 @@ class SubmissionService:
         submission.start_review(actor)
         return self._submissions.save(submission)
 
-    def decide(
-        self, submission_id: int, reviewer: User, decision: str, score: int, comment: str
-    ) -> Submission:
+    def decide(self, reviewer: User, submission_id: int, decision: ReviewDecision) -> Submission:
         submission = self.get(submission_id)
         course = self.require_course(submission.course_id)
         course.require_teacher(reviewer)
         now = self._clock.now()
-        if decision == GRADE_DECISION:
+        if decision.decision == GRADE_DECISION:
             assignment = self.require_assignment(submission.assignment_id)
-            submission.grade(score, assignment.max_score, reviewer, now)
-        elif decision == RETURN_DECISION:
-            submission.return_for_revision(comment, reviewer, now)
+            submission.grade(decision.score, assignment.max_score, reviewer, now)
+        elif decision.decision == RETURN_DECISION:
+            submission.return_for_revision(decision.comment, reviewer, now)
         else:
-            raise DomainError(f"Неизвестное решение проверяющего: {decision}")
+            raise DomainError(f"Неизвестное решение проверяющего: {decision.decision}")
         stored = self._submissions.save(submission)
         student = self.require_student(stored.student_id)
         if stored.status is SubmissionStatus.GRADED:

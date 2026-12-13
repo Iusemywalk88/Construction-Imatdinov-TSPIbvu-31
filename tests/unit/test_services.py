@@ -11,7 +11,7 @@ from app.domain.users import Role, User
 from app.services.courses import CourseService
 from app.services.enrollments import EnrollmentService
 from app.services.reports import ReportService
-from app.services.submissions import SubmissionService
+from app.services.submissions import ReviewDecision, SubmissionService
 
 LATE_MOMENT = datetime(2026, 9, 12, 12, 0, tzinfo=UTC)
 
@@ -145,7 +145,7 @@ def test_review_and_grade_flow(
     enrollment_service.enroll(student, course.id or 0)
     submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
     submission_service.start_review(teacher, submission.id or 0)
-    graded = submission_service.decide(submission.id or 0, teacher, "grade", 9, "")
+    graded = submission_service.decide(teacher, submission.id or 0, ReviewDecision("grade", 9))
     assert graded.status.value == "graded"
     assert graded.score == 9
     assert notifier.messages[-1] == "решение 1 оценено на 9 для student@example.com"
@@ -162,7 +162,7 @@ def test_grade_above_maximum_fails(
     submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
     submission_service.start_review(teacher, submission.id or 0)
     with pytest.raises(DomainError, match="вне диапазона"):
-        submission_service.decide(submission.id or 0, teacher, "grade", 11, "")
+        submission_service.decide(teacher, submission.id or 0, ReviewDecision("grade", 11))
 
 
 def test_alien_teacher_cannot_grade(
@@ -181,7 +181,7 @@ def test_alien_teacher_cannot_grade(
         id=77,
     )
     with pytest.raises(ForbiddenError):
-        submission_service.decide(submission.id or 0, alien, "grade", 5, "")
+        submission_service.decide(alien, submission.id or 0, ReviewDecision("grade", 5))
 
 
 def test_return_flow_marks_submission_returned(
@@ -195,7 +195,9 @@ def test_return_flow_marks_submission_returned(
     enrollment_service.enroll(student, course.id or 0)
     submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
     submission_service.start_review(teacher, submission.id or 0)
-    returned = submission_service.decide(submission.id or 0, teacher, "return", 0, "Нужны примеры")
+    returned = submission_service.decide(
+        teacher, submission.id or 0, ReviewDecision("return", comment="Нужны примеры")
+    )
     assert returned.status.value == "returned"
     assert returned.feedback == "Нужны примеры"
     assert "возвращено" in notifier.messages[-1]
@@ -212,7 +214,7 @@ def test_unknown_decision_is_rejected(
     submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
     submission_service.start_review(teacher, submission.id or 0)
     with pytest.raises(DomainError, match="Неизвестное решение"):
-        submission_service.decide(submission.id or 0, teacher, "approve", 5, "")
+        submission_service.decide(teacher, submission.id or 0, ReviewDecision("approve", 5))
 
 
 def test_submission_page_filters_by_assignment(
@@ -244,7 +246,7 @@ def test_course_report_includes_student_name(
     enrollment_service.enroll(student, course.id or 0)
     submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
     submission_service.start_review(teacher, submission.id or 0)
-    submission_service.decide(submission.id or 0, teacher, "grade", 8, "")
+    submission_service.decide(teacher, submission.id or 0, ReviewDecision("grade", 8))
     report = report_service.course_report(teacher, course.id or 0, "text")
     assert "Иван Иванов" in report
     assert "Итог курса: 80.0 %" in report
