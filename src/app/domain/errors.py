@@ -1,13 +1,18 @@
-"""Ошибки предметной области. Слой API переводит их в HTTP-ответы."""
-
-
 class DomainError(Exception):
-    """Нарушено правило предметной области."""
+    pass
 
 
 class NotFoundError(DomainError):
-    """Объект не найден."""
+    pass
 
 
 class ConflictError(DomainError):
-    """Операция конфликтует с текущим состоянием (дубликат, занятый слот и т. п.)."""
+    pass
+
+
+class ForbiddenError(DomainError):
+    pass
+
+
+class AuthenticationError(DomainError):
+    pass
