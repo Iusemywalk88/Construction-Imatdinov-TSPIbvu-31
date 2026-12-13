@@ -8,6 +8,7 @@ dependencies = [
     "alembic>=1.20",
     "argon2-cffi>=25.1",
     "fastapi>=0.162",
+    "pyjwt>=2.15.1",
     "sqlalchemy>=2.1",
     "uvicorn>=0.54",
 ]
