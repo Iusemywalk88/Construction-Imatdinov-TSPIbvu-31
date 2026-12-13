@@ -148,9 +148,9 @@ classDiagram
 sequenceDiagram
     autonumber
     actor Student as Студент
-    participant API as Маршрут POST /submissions
+    participant API as Маршрут API
     participant Service as SubmissionService
-    participant Course as Course и Assignment
+    participant Course as Курс и задание
     participant Repo as SubmissionRepository
     participant Outbox as Notifier
     Student->>API: решение и идентификатор задания
@@ -233,7 +233,7 @@ C4Deployment
     }
     Deployment_Node(server, "Учебный сервер", "Ubuntu 24.04, 2 vCPU, 4 ГБ") {
         Container(api, "API", "Uvicorn, 1 процесс", "Отдаёт REST и документацию /docs")
-        Deployment_NodeDb(volume, "Дисковый том", "ext4, 20 ГБ") {
+        Deployment_Node(volume, "Дисковый том", "ext4, 20 ГБ") {
             ContainerDb(db, "PostgreSQL 18", "База данных", "Хранит курсы, решения, оценки")
         }
     }
