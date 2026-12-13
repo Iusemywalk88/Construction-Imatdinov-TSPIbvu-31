@@ -19,3 +19,7 @@ grade.json
 # Редакторы
 .idea/
 .vscode/
+
+mutants/
+.mutmut-cache/
+
