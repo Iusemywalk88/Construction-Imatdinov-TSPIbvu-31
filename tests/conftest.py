@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from app.adapters.memory import (
 from app.adapters.notifications import RecordingNotifier
 from app.api.main import create_app
 from app.config import Settings
+from app.db.base import Base
 from app.domain.course_builder import AssignmentDraft, CourseDraft, LessonDraft
 from app.domain.courses import Course
 from app.domain.penalties import DailyPercentPenalty
@@ -30,6 +32,8 @@ from app.services.users import UserService
 
 MOMENT = datetime(2026, 9, 1, 9, 0, tzinfo=UTC)
 DEADLINE = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)
+API_DEADLINE = datetime(2030, 1, 10, 12, 0, tzinfo=UTC)
+API_PASSWORD = "strong-pass"
 
 
 class FastPasswordHasher:
@@ -43,6 +47,7 @@ class FastPasswordHasher:
 @pytest.fixture
 def app(tmp_path: Path) -> Iterator[FastAPI]:
     instance = create_app(Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}"))
+    Base.metadata.create_all(instance.state.engine)
     yield instance
     instance.state.engine.dispose()
 
@@ -51,6 +56,81 @@ def app(tmp_path: Path) -> Iterator[FastAPI]:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+@dataclass(frozen=True, slots=True)
+class Accounts:
+    client: TestClient
+
+    def register(self, email: str, role: str = "student") -> dict[str, object]:
+        response = self.client.post(
+            "/users",
+            json={
+                "full_name": "Тест Пользователь",
+                "email": email,
+                "password": API_PASSWORD,
+                "role": role,
+            },
+        )
+        assert response.status_code == 201, response.text
+        payload: dict[str, object] = response.json()
+        return payload
+
+    def headers(self, email: str, role: str = "student") -> dict[str, str]:
+        self.register(email, role)
+        response = self.client.post("/auth/token", json={"email": email, "password": API_PASSWORD})
+        assert response.status_code == 200, response.text
+        return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def accounts(client: TestClient) -> Accounts:
+    return Accounts(client)
+
+
+@pytest.fixture
+def teacher_headers(accounts: Accounts) -> dict[str, str]:
+    return accounts.headers("teacher@example.com", "teacher")
+
+
+@pytest.fixture
+def student_headers(accounts: Accounts) -> dict[str, str]:
+    return accounts.headers("student@example.com")
+
+
+@pytest.fixture
+def course_payload() -> dict[str, object]:
+    return {
+        "title": "Основы Python",
+        "description": "Курс для начинающих",
+        "capacity": 2,
+        "lessons": [
+            {
+                "title": "Введение",
+                "assignment": {
+                    "title": "Эссе",
+                    "deadline": API_DEADLINE.isoformat(),
+                    "max_score": 10,
+                    "max_attempts": 3,
+                },
+            }
+        ],
+    }
+
+
+@pytest.fixture
+def published_course(
+    client: TestClient,
+    teacher_headers: dict[str, str],
+    course_payload: dict[str, object],
+) -> dict[str, int]:
+    created = client.post("/courses", json=course_payload, headers=teacher_headers)
+    assert created.status_code == 201, created.text
+    body = created.json()
+    course_id = int(body["id"])
+    published = client.post(f"/courses/{course_id}/publish", headers=teacher_headers)
+    assert published.status_code == 200, published.text
+    return {"course_id": course_id, "assignment_id": int(body["lessons"][0]["assignment"]["id"])}
 
 
 @pytest.fixture
