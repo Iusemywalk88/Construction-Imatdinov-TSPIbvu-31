@@ -139,6 +139,43 @@ classDiagram
 знает свой жизненный цикл. Политики — отдельные классы за протоколами, поэтому новый способ
 штрафа не требует правки сущностей.
 
+## Диаграмма последовательности: отправка решения (US-06, US-07, US-08)
+
+Ключевой сценарий целиком, включая ветку отказа: на нём видно, где проверяется каждый
+критерий приёмки.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Student as Студент
+    participant API as Маршрут POST /submissions
+    participant Service as SubmissionService
+    participant Course as Course и Assignment
+    participant Repo as SubmissionRepository
+    participant Outbox as Notifier
+    Student->>API: решение и идентификатор задания
+    API->>Service: submit(actor, assignment_id, content)
+    Service->>Course: найти курс по заданию
+    alt студент не записан или дедлайн прошёл без права сдачи
+        Course-->>Service: ConflictError или DomainError
+        Service-->>API: ошибка домена
+        API-->>Student: 409 или 422 в формате application/problem+json
+    else запись есть, попытка свободна
+        Course-->>Service: AttemptPlan(номер попытки, штраф)
+        Service->>Repo: add(Submission)
+        Repo-->>Service: сохранённое решение с идентификатором
+        Service->>Outbox: submission_received(решение, студент)
+        Service-->>API: решение
+        API-->>Student: 201 и карточка решения
+    end
+```
+
+Проверки из критериев приёмки стоят в конкретных местах: «записан ли студент» и «истёк ли
+дедлайн» — в `Course.enroll`/`Assignment.plan_attempt` (шаг 3–4), «лимит попыток» — в
+`Assignment.plan_attempt`, «отказ без сохранения» — потому что `Repo.add` вызывается только
+в ветке `else`. Ошибка уходит в обработчик `problems`, который и формирует
+`application/problem+json`.
+
 ## Архитектурный стиль
 
 Модульный монолит: один процесс, внутри — жёсткие слои `domain → services → adapters/db/api`.
