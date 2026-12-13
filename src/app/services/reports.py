@@ -112,7 +112,7 @@ class ReportService:
         for submission in submissions:
             student = self._users.get(submission.student_id)
             name = student.full_name if student is not None else f"Студент {submission.student_id}"
-            final = round((submission.score or 0) * (100 - submission.penalty_percent) / 100)
+            final = submission.score_row().earned
             lines.append(
                 ReportLine(
                     student=name,

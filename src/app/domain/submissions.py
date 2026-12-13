@@ -90,9 +90,7 @@ class Submission:
         self.reviewed_at = at
 
     def final_score(self) -> int:
-        if self.score is None or self.max_score is None:
-            return 0
-        return round(self.score * (100 - self.penalty_percent) / 100)
+        return self.score_row().earned
 
     def score_row(self) -> ScoreRow:
         return ScoreRow(
