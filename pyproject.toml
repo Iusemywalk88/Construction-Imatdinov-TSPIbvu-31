@@ -15,7 +15,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2.16",
+    "hypothesis>=6.170.14",
+    "import-linter>=2.17",
+    "mutmut>=3.10.0",
     "mypy>=2.4",
+    "pre-commit>=4.7.0",
     "pytest>=9.2",
     "pytest-cov>=7.1",
     "pyyaml>=6.0",
@@ -67,6 +71,12 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+[tool.mutmut]
+source_paths = ["src/app/domain/penalties.py"]
+also_copy = ["src", "tests"]
+pytest_add_cli_args = ["-q", "-p", "no:cacheprovider"]
+pytest_add_cli_args_test_selection = ["tests/unit/test_submissions.py", "tests/characterization/test_penalty_golden.py"]
 
 # --- Автопроверка -------------------------------------------------------------
 # Грейдер читает эти настройки. Меняйте, только если переименовали пакет или приложение.
