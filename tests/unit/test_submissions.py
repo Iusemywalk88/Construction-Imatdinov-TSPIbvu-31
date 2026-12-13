@@ -164,3 +164,13 @@ def test_penalty_policies(policy: LatePenaltyPolicy, late_delta: timedelta, perc
 )
 def test_policy_declares_late_acceptance(policy: LatePenaltyPolicy, expected: bool) -> None:
     assert policy.accepts_late() is expected
+
+
+@pytest.mark.parametrize("percent", [0, -5])
+def test_daily_penalty_rejects_non_positive_rate(percent: int) -> None:
+    with pytest.raises(ValueError, match="положительным"):
+        DailyPercentPenalty(percent)
+
+
+def test_daily_penalty_accepts_single_percent() -> None:
+    assert DailyPercentPenalty(1).penalty_percent(timedelta(days=2)) == 2
