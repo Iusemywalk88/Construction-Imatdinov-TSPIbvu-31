@@ -22,6 +22,11 @@ C4Context
     Rel(admin, platform, "Настраивает", "HTTPS")
     Rel(platform, mail, "Письма", "SMTP")
     Rel(platform, identity, "Вход", "OIDC")
+    UpdateRelStyle(student, platform, $offsetX="-20", $offsetY="-10")
+    UpdateRelStyle(teacher, platform, $offsetX="10")
+    UpdateRelStyle(admin, platform, $offsetX="-20", $offsetY="-12")
+    UpdateRelStyle(platform, mail, $offsetX="10")
+    UpdateRelStyle(platform, identity, $offsetX="10")
     UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
@@ -48,6 +53,7 @@ C4Container
     Rel(api, db, "SQL")
     UpdateRelStyle(student, api, $offsetY="-40")
     UpdateRelStyle(teacher, api, $offsetY="-40")
+    UpdateRelStyle(api, db, $offsetY="-12")
     UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
@@ -217,6 +223,11 @@ C4Component
     Rel(deps, services, "Создаёт")
     Rel(deps, repo, "Отдаёт порт")
     Rel(services, domain, "Правила")
+    UpdateRelStyle(routes, problems, $offsetX="-20", $offsetY="-14")
+    UpdateRelStyle(routes, deps, $offsetX="10")
+    UpdateRelStyle(deps, services, $offsetX="-20", $offsetY="-14")
+    UpdateRelStyle(deps, repo, $offsetX="10")
+    UpdateRelStyle(services, domain, $offsetX="10")
     UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
