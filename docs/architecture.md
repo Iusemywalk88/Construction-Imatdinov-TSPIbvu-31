@@ -11,17 +11,18 @@
 ```mermaid
 C4Context
     title Онлайн-курсы: контекст
-    Person(student, "Студент", "Записывается на курс, отправляет решения, смотрит баллы")
-    Person(teacher, "Преподаватель", "Собирает курс, проверяет решения, смотрит отчёт")
-    Person(admin, "Администратор", "Заводит преподавателей и снимает курсы с публикации")
-    System(platform, "Онлайн-курсы", "Курсы, задания, решения и оценки")
-    System_Ext(mail, "Почтовый сервис", "Доставляет письма о записи и оценке")
-    System_Ext(identity, "Корпоративный вход", "Подтверждает личность сотрудников")
-    Rel(student, platform, "Записывается, отправляет решения", "HTTPS")
-    Rel(teacher, platform, "Публикует курс, проверяет решения", "HTTPS")
-    Rel(admin, platform, "Управляет ролями и статусами курсов", "HTTPS")
-    Rel(platform, mail, "Отправляет уведомления", "SMTP")
-    Rel(platform, identity, "Проверяет вход сотрудника", "OIDC")
+    Person(student, "Студент", "Записывается на курс")
+    Person(teacher, "Преподаватель", "Создаёт курс")
+    Person(admin, "Администратор", "Управляет ролями")
+    System(platform, "Онлайн-курсы", "Курсы, задания, оценки")
+    System_Ext(mail, "Почтовый сервис", "SMTP")
+    System_Ext(identity, "Корпоративный вход", "OIDC")
+    Rel(student, platform, "Сдаёт решения", "HTTPS")
+    Rel(teacher, platform, "Проверяет", "HTTPS")
+    Rel(admin, platform, "Настраивает", "HTTPS")
+    Rel(platform, mail, "Письма", "SMTP")
+    Rel(platform, identity, "Вход", "OIDC")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 Три человеческие роли различаются правами: студент не может оценивать, преподаватель видит
@@ -40,21 +41,21 @@ C4Container
     Person(teacher, "Преподаватель", "Браузер")
     System_Boundary(platform, "Онлайн-курсы") {
         Container(api, "API", "Python 3.14, FastAPI", "REST и ошибки RFC 9457")
-        ContainerDb(db, "База данных", "PostgreSQL 18", "Курсы, задания, решения, оценки")
+        ContainerDb(db, "База данных", "PostgreSQL 18", "Курсы, задания, решения")
     }
-    Container_Ext(mail, "Почтовый шлюз", "SMTP", "Доставляет письма")
     Rel(student, api, "Сдаёт решения", "HTTPS")
     Rel(teacher, api, "Ведёт курс", "HTTPS")
-    Rel(api, db, "Читает и пишет", "SQL")
-    Rel(api, mail, "Шлёт письма", "SMTP")
+    Rel(api, db, "SQL")
+    UpdateRelStyle(student, api, $offsetY="-40")
+    UpdateRelStyle(teacher, api, $offsetY="-40")
     UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 Контейнеров два, и это осознанно: вся бизнес-логика живёт в одном процессе API, потому что
 курс на 500 студентов не требует отдельного сервиса, а транзакция «выставить оценку и
-записать историю» проще в одной базе. Почтовый шлюз вынесен наружу как `Container_Ext`:
-он не наш, мы лишь вызываем его через порт `Notifier`, поэтому тесты подменяют его
-реализацией в памяти.
+записать историю» проще в одной базе. Почтовый сервис остался на диаграмме контекста: в
+контейнеры он не входит, потому что мы лишь вызываем его через порт `Notifier`, а тесты
+подменяют его реализацией в памяти.
 
 ## Диаграмма классов предметной области
 
@@ -208,15 +209,15 @@ C4Component
         Component(problems, "Обработчики ошибок", "RFC 9457", "Отдают application/problem+json")
         Component(deps, "Composition root", "FastAPI Depends", "Собирают зависимости на запрос")
         Component(services, "Сервисы", "Python", "Сценарии курса и проверки")
-        Component(domain, "Домен", "dataclasses", "Правила, значения, порты")
         ComponentDb(repo, "Репозитории", "SQLAlchemy 2.x", "Реализуют порты поверх сессии")
+        Component(domain, "Домен", "dataclasses", "Правила, значения, порты")
     }
-    Rel(routes, problems, "Исключение")
+    Rel(routes, problems, "Ошибки")
     Rel(routes, deps, "Просит сервис")
     Rel(deps, services, "Создаёт")
     Rel(deps, repo, "Отдаёт порт")
     Rel(services, domain, "Правила")
-    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 Стрелки идут только внутрь: маршруты зависят от composition root и обработчиков ошибок,
