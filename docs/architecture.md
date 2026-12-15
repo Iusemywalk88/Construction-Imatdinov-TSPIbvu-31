@@ -39,14 +39,15 @@ C4Container
     Person(student, "Студент", "Браузер")
     Person(teacher, "Преподаватель", "Браузер")
     System_Boundary(platform, "Онлайн-курсы") {
-        Container(api, "API", "Python 3.14, FastAPI, Uvicorn", "REST поверх доменных сервисов, ошибки RFC 9457")
-        ContainerDb(db, "База данных", "PostgreSQL 18, SQLite в тестах", "Пользователи, курсы, задания, записи, решения, оценки")
+        Container(api, "API", "Python 3.14, FastAPI", "REST и ошибки RFC 9457")
+        ContainerDb(db, "База данных", "PostgreSQL 18", "Курсы, задания, решения, оценки")
     }
-    Container_Ext(mail, "Почтовый шлюз", "SMTP-релей", "Принимает письма и доставляет их")
-    Rel(student, api, "Отправляет решения, читает баллы", "HTTPS, JSON")
-    Rel(teacher, api, "Создаёт курсы, ставит оценки", "HTTPS, JSON")
-    Rel(api, db, "Читает и пишет через SQLAlchemy 2.x", "SQL")
-    Rel(api, mail, "Отправляет письма через порт Notifier", "SMTP")
+    Container_Ext(mail, "Почтовый шлюз", "SMTP", "Доставляет письма")
+    Rel(student, api, "Сдаёт решения", "HTTPS")
+    Rel(teacher, api, "Ведёт курс", "HTTPS")
+    Rel(api, db, "Читает и пишет", "SQL")
+    Rel(api, mail, "Шлёт письма", "SMTP")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 Контейнеров два, и это осознанно: вся бизнес-логика живёт в одном процессе API, потому что
@@ -203,23 +204,24 @@ stateDiagram-v2
 C4Component
     title Онлайн-курсы: компоненты API
     Container_Boundary(api, "API") {
-        Component(routes, "Маршруты", "FastAPI Router", "Принимают схему, вызывают сервис, возвращают схему")
-        Component(problems, "Обработчики ошибок", "RFC 9457", "Переводят доменные ошибки в application/problem+json")
-        Component(deps, "Composition root", "FastAPI Depends", "Собирают сервисы и сессию на запрос")
-        Component(services, "Сервисы", "Python", "Сценарии: запись, отправка решения, проверка, отчёт")
-        Component(domain, "Домен", "dataclasses", "Сущности, значения, политики, порты")
+        Component(routes, "Маршруты", "FastAPI Router", "Принимают схему и вызывают сервис")
+        Component(problems, "Обработчики ошибок", "RFC 9457", "Отдают application/problem+json")
+        Component(deps, "Composition root", "FastAPI Depends", "Собирают зависимости на запрос")
+        Component(services, "Сервисы", "Python", "Сценарии курса и проверки")
+        Component(domain, "Домен", "dataclasses", "Правила, значения, порты")
         ComponentDb(repo, "Репозитории", "SQLAlchemy 2.x", "Реализуют порты поверх сессии")
     }
-    Rel(routes, deps, "Просит готовый сервис")
-    Rel(routes, problems, "Отдаёт исключение")
-    Rel(deps, services, "Создаёт с зависимостями")
-    Rel(services, domain, "Вызывает правила")
-    Rel(deps, repo, "Передаёт как реализацию порта")
+    Rel(routes, problems, "Исключение")
+    Rel(routes, deps, "Просит сервис")
+    Rel(deps, services, "Создаёт")
+    Rel(deps, repo, "Отдаёт порт")
+    Rel(services, domain, "Правила")
+    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 ```
 
-Стрелки идут только внутрь: маршруты знают сервисы, сервисы знают порты домена, домен
-не знает ни о ком. `problems` — единственное место, где доменная ошибка превращается в
-HTTP-ответ, поэтому формат ошибок одинаков для всех операций.
+Стрелки идут только внутрь: маршруты зависят от composition root и обработчиков ошибок,
+сервисы — от домена, домен не знает ни о ком. `problems` — единственное место, где
+доменная ошибка превращается в HTTP-ответ, поэтому формат ошибок одинаков для всех операций.
 
 ## Развёртывание
 
@@ -229,16 +231,15 @@ HTTP-ответ, поэтому формат ошибок одинаков дл�
 C4Deployment
     title Онлайн-курсы: развёртывание
     Deployment_Node(client, "Компьютер студента", "Windows, macOS, Linux") {
-        Container(browser, "Браузер", "Chrome, Firefox", "Открывает документацию API и страницы курса")
+        Container(browser, "Браузер", "Chrome, Firefox", "Открывает /docs и страницы курса")
     }
     Deployment_Node(server, "Учебный сервер", "Ubuntu 24.04, 2 vCPU, 4 ГБ") {
-        Container(api, "API", "Uvicorn, 1 процесс", "Отдаёт REST и документацию /docs")
-        Deployment_Node(volume, "Дисковый том", "ext4, 20 ГБ") {
-            ContainerDb(db, "PostgreSQL 18", "База данных", "Хранит курсы, решения, оценки")
-        }
+        Container(api, "API", "Uvicorn", "Отдаёт REST и /docs")
+        ContainerDb(db, "PostgreSQL 18", "База данных", "Хранит курсы и решения")
     }
     Rel(browser, api, "HTTPS")
-    Rel(api, db, "TCP 5432")
+    Rel(api, db, "SQL")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 В учебном развёртывании один процесс Uvicorn: нагрузка курса — десятки студентов, поэтому
