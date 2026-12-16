@@ -80,14 +80,14 @@ class SubmissionService:
     def start_review(self, actor: User, submission_id: int) -> Submission:
         submission = self.get(submission_id)
         course = self.require_course(submission.course_id)
-        course.require_teacher(actor)
+        course.require_grader(actor)
         submission.start_review(actor)
         return self._submissions.save(submission)
 
     def decide(self, reviewer: User, submission_id: int, decision: ReviewDecision) -> Submission:
         submission = self.get(submission_id)
         course = self.require_course(submission.course_id)
-        course.require_teacher(reviewer)
+        course.require_grader(reviewer)
         now = self._clock.now()
         if decision.decision == GRADE_DECISION:
             assignment = self.require_assignment(submission.assignment_id)

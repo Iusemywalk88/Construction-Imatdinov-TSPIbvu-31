@@ -120,6 +120,22 @@ def test_administrator_manages_any_course() -> None:
     course().require_teacher(admin)
 
 
+def test_administrator_cannot_grade() -> None:
+    admin = User(
+        full_name="Админ",
+        email=Email("admin@example.com"),
+        role=Role.ADMIN,
+        password_hash="hash",
+        id=11,
+    )
+    with pytest.raises(ForbiddenError):
+        course().require_grader(admin)
+
+
+def test_course_teacher_is_allowed_to_grade() -> None:
+    course().require_grader(teacher())
+
+
 def test_assignment_rejects_naive_deadline() -> None:
     with pytest.raises(DomainError, match="часовым поясом"):
         Assignment(title="Эссе", deadline=datetime(2026, 9, 10), max_score=10, max_attempts=1)

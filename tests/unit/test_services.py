@@ -299,3 +299,39 @@ def test_archive_changes_status(
 def test_missing_course_raises(course_service: CourseService) -> None:
     with pytest.raises(NotFoundError):
         course_service.get(404)
+
+
+def admin_user() -> User:
+    return User(
+        full_name="Админ",
+        email=Email("admin@example.com"),
+        role=Role.ADMIN,
+        password_hash="hash",
+        id=99,
+    )
+
+
+def test_administrator_cannot_take_submission_for_review(
+    enrollment_service: EnrollmentService,
+    submission_service: SubmissionService,
+    student: User,
+    course: Course,
+) -> None:
+    enrollment_service.enroll(student, course.id or 0)
+    submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
+    with pytest.raises(ForbiddenError):
+        submission_service.start_review(admin_user(), submission.id or 0)
+
+
+def test_administrator_cannot_grade(
+    enrollment_service: EnrollmentService,
+    submission_service: SubmissionService,
+    student: User,
+    teacher: User,
+    course: Course,
+) -> None:
+    enrollment_service.enroll(student, course.id or 0)
+    submission = submission_service.submit(student, assignment_id(course), "Мой ответ")
+    submission_service.start_review(teacher, submission.id or 0)
+    with pytest.raises(ForbiddenError):
+        submission_service.decide(admin_user(), submission.id or 0, ReviewDecision("grade", 5))

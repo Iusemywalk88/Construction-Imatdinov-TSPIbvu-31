@@ -163,6 +163,12 @@ class Course:
         if not actor.is_teacher() or actor.id != self.teacher_id:
             raise ForbiddenError(f"Курс «{self.title}» ведёт другой преподаватель")
 
+    def require_grader(self, actor: User) -> None:
+        if not actor.is_teacher() or actor.id != self.teacher_id:
+            raise ForbiddenError(
+                f"Проверять решения курса «{self.title}» может только его преподаватель"
+            )
+
     def find_assignment(self, assignment_id: int) -> Assignment | None:
         for lesson in self.lessons:
             assignment = lesson.assignment

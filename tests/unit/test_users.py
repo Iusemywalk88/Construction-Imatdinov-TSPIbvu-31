@@ -64,7 +64,7 @@ def test_user_rejects_blank_name() -> None:
         User(full_name="  ", email=Email("a@b.ru"), role=Role.STUDENT, password_hash="hash")
 
 
-@pytest.mark.parametrize("raw", ["ivan", "ivan@", "@example.com", "ivan@example", "  "])
+@pytest.mark.parametrize("raw", ["ivan", "ivan@", "@example.com", "ivan@example", "a@b", "  "])
 def test_email_value_object_rejects_broken_addresses(raw: str) -> None:
     with pytest.raises(DomainError):
         Email(raw)
